@@ -11,6 +11,7 @@
 #include "stm32f1xx_hal.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 /* CubeMX-generated handle (main.c or usart.c depending on "Generate peripheral
