@@ -1,68 +1,260 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="sv" data-theme="dark">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>EmbedML — Data collection</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>EmbedML | Datainsamling</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header>
-    <div>
-      <h1>EmbedML</h1>
-      <p class="sub">ESC datainsamling · schema v1 · temp plan C · STM32 Blue Pill first</p>
+  <div id="loading-screen" class="loading-screen">
+    <div class="loader">
+      <div class="loader-ring"></div>
+      <div class="loader-text">EmbedML</div>
     </div>
-    <div id="health" class="pill">…</div>
-  </header>
+  </div>
 
-  <main class="grid">
-    <section class="card">
-      <h2>Serial capture (STM32)</h2>
-      <div class="row">
-        <label>Port
-          <select id="port"></select>
-        </label>
-        <label>Baud
-          <input id="baud" type="number" value="115200" />
-        </label>
-        <button id="refreshPorts" type="button">Refresh</button>
-      </div>
-      <div class="row">
-        <button id="startCap" class="primary" type="button">Start</button>
-        <button id="stopCap" type="button">Stop</button>
-        <span id="capStatus" class="muted">idle</span>
-      </div>
-      <pre id="live" class="live"></pre>
-    </section>
+  <div id="toast-container" class="toast-container"></div>
 
-    <section class="card">
-      <h2>Without hardware</h2>
-      <p class="muted">Simulera schema v1-samples eller ladda upp JSONL.</p>
-      <div class="row">
-        <button id="simulate" type="button">Simulate 3s</button>
-        <label class="file">
-          Upload JSONL
-          <input id="upload" type="file" accept=".jsonl,.json,.txt" />
-        </label>
-      </div>
-      <p id="simMsg" class="muted"></p>
-    </section>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <i class="fas fa-microchip"></i>
+      <span>EmbedML</span>
+    </div>
+    <div class="nav-links">
+      <a href="#" class="nav-link active" data-view="dashboard">
+        <i class="fas fa-chart-line"></i><span>Dashboard</span>
+      </a>
+      <a href="#" class="nav-link" data-view="capture">
+        <i class="fas fa-plug"></i><span>Capture</span>
+      </a>
+      <a href="#" class="nav-link" data-view="sessions">
+        <i class="fas fa-database"></i><span>Sessioner</span>
+      </a>
+      <a href="#" class="nav-link" data-view="coverage">
+        <i class="fas fa-map"></i><span>Coverage</span>
+      </a>
+      <a href="#" class="nav-link" data-view="about">
+        <i class="fas fa-book"></i><span>Om</span>
+      </a>
+      <a href="https://github.com/itoaa/EmbedML" class="nav-link nav-link-external" target="_blank" rel="noopener noreferrer">
+        <i class="fab fa-github"></i><span>GitHub</span>
+        <i class="fas fa-external-link-alt nav-external-icon"></i>
+      </a>
+    </div>
+    <div class="nav-actions">
+      <button class="btn-icon" id="theme-toggle" title="Växla tema" type="button">
+        <i class="fas fa-moon"></i>
+      </button>
+      <button class="btn-icon" id="refresh-btn" title="Uppdatera" type="button">
+        <i class="fas fa-sync-alt"></i>
+      </button>
+    </div>
+  </nav>
 
-    <section class="card wide">
-      <div class="row spread">
-        <h2>Sessions</h2>
-        <button id="refreshSessions" type="button">Refresh</button>
-      </div>
-      <div id="sessions" class="table"></div>
-    </section>
+  <main class="main-content">
+    <!-- Dashboard -->
+    <div id="view-dashboard" class="view active">
+      <header class="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="subtitle">ESC datainsamling · schema v1 · temp plan C</p>
+        </div>
+        <div class="connection-status" id="connection-status">
+          <span class="status-dot"></span>
+          <span class="status-text">Ansluter…</span>
+        </div>
+      </header>
 
-    <section class="card wide">
-      <h2>Coverage</h2>
-      <p id="covTitle" class="muted">Välj en session</p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon sessions"><i class="fas fa-folder-open"></i></div>
+          <div class="stat-content">
+            <span class="stat-value" id="stat-sessions">--</span>
+            <span class="stat-label">Sessioner</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon samples"><i class="fas fa-stream"></i></div>
+          <div class="stat-content">
+            <span class="stat-value" id="stat-samples">--</span>
+            <span class="stat-label">Samples (totalt)</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon capture"><i class="fas fa-circle"></i></div>
+          <div class="stat-content">
+            <span class="stat-value" id="stat-capture">--</span>
+            <span class="stat-label">Capture</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon schema"><i class="fas fa-code"></i></div>
+          <div class="stat-content">
+            <span class="stat-value" id="stat-schema">v1</span>
+            <span class="stat-label">Schema · plan C</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="gauges-grid">
+        <div class="glass-card">
+          <h3><i class="fas fa-bolt"></i> Senaste I<sub>out</sub></h3>
+          <div class="kpi-big" id="kpi-iout">-- A</div>
+          <p class="muted-line">Från live capture eller senast valda session</p>
+        </div>
+        <div class="glass-card">
+          <h3><i class="fas fa-percentage"></i> Duty / setpoint</h3>
+          <div class="kpi-big" id="kpi-duty">-- / --</div>
+          <p class="muted-line">Aktuell lastbild</p>
+        </div>
+        <div class="glass-card">
+          <h3><i class="fas fa-temperature-high"></i> MOSFET-temp</h3>
+          <div class="kpi-big" id="kpi-tmos">-- °C</div>
+          <p class="muted-line">T1 · plan C</p>
+        </div>
+      </div>
+
+      <div class="glass-card chart-card">
+        <div class="card-header">
+          <h3><i class="fas fa-chart-area"></i> Live / sessionstrend</h3>
+          <span class="badge" id="chart-source">ingen data</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="main-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-header">
+          <h3><i class="fas fa-rocket"></i> Snabbstart</h3>
+        </div>
+        <div class="quick-actions">
+          <button type="button" class="btn primary" data-goto="capture"><i class="fas fa-plug"></i> Serial capture</button>
+          <button type="button" class="btn" id="dash-simulate"><i class="fas fa-vial"></i> Simulera 3 s</button>
+          <button type="button" class="btn" data-goto="sessions"><i class="fas fa-database"></i> Visa sessioner</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Capture -->
+    <div id="view-capture" class="view">
+      <header class="page-header">
+        <div>
+          <h1>Capture</h1>
+          <p class="subtitle">STM32 UART (JSONL schema v1) eller simulering</p>
+        </div>
+      </header>
+
+      <div class="two-col">
+        <div class="glass-card">
+          <h3><i class="fas fa-usb"></i> Serial (Blue Pill m.fl.)</h3>
+          <div class="form-grid">
+            <label>Port
+              <select id="port"></select>
+            </label>
+            <label>Baud
+              <input id="baud" type="number" value="115200" />
+            </label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="refreshPorts"><i class="fas fa-sync"></i> Ports</button>
+            <button type="button" class="btn primary" id="startCap"><i class="fas fa-play"></i> Start</button>
+            <button type="button" class="btn danger" id="stopCap"><i class="fas fa-stop"></i> Stop</button>
+          </div>
+          <p class="status-line" id="capStatus">idle</p>
+        </div>
+
+        <div class="glass-card">
+          <h3><i class="fas fa-flask"></i> Utan hårdvara</h3>
+          <p class="muted-line">Generera syntetisk ESC-data för att testa pipeline och coverage.</p>
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="simulate"><i class="fas fa-vial"></i> Simulera 3 s</button>
+            <label class="btn file-btn">
+              <i class="fas fa-upload"></i> Ladda JSONL
+              <input id="upload" type="file" accept=".jsonl,.json,.txt" hidden />
+            </label>
+          </div>
+          <p class="status-line" id="simMsg"></p>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-header">
+          <h3><i class="fas fa-terminal"></i> Live samples</h3>
+          <span class="badge" id="live-count">0</span>
+        </div>
+        <pre id="live" class="live"></pre>
+      </div>
+    </div>
+
+    <!-- Sessions -->
+    <div id="view-sessions" class="view">
+      <header class="page-header">
+        <div>
+          <h1>Sessioner</h1>
+          <p class="subtitle">Sparade JSONL-loggar under <code>data/raw/</code></p>
+        </div>
+        <button type="button" class="btn" id="refreshSessions"><i class="fas fa-sync"></i> Uppdatera</button>
+      </header>
+      <div id="sessions" class="session-list"></div>
+    </div>
+
+    <!-- Coverage -->
+    <div id="view-coverage" class="view">
+      <header class="page-header">
+        <div>
+          <h1>Coverage</h1>
+          <p class="subtitle" id="covTitle">Välj en session under Sessioner</p>
+        </div>
+      </header>
+
       <div id="scenarios" class="chips"></div>
-      <div id="ranges" class="table"></div>
-      <canvas id="chart" width="900" height="220"></canvas>
-    </section>
+
+      <div class="glass-card">
+        <div class="card-header">
+          <h3><i class="fas fa-ruler-combined"></i> Ranges</h3>
+        </div>
+        <div id="ranges" class="range-table"></div>
+      </div>
+
+      <div class="glass-card chart-card">
+        <div class="card-header">
+          <h3><i class="fas fa-chart-line"></i> Session chart</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="cov-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- About -->
+    <div id="view-about" class="view">
+      <header class="page-header">
+        <div>
+          <h1>Om EmbedML</h1>
+          <p class="subtitle">Datainsamling för DC-chopper / fartreglage</p>
+        </div>
+      </header>
+      <div class="glass-card about-card">
+        <ul class="feature-list">
+          <li><i class="fas fa-check"></i> Schema v1 JSONL över UART (STM32CubeMX / Blue Pill)</li>
+          <li><i class="fas fa-check"></i> Smart log: heartbeat · delta · burst · fault · trigger</li>
+          <li><i class="fas fa-check"></i> Temp plan C: MOSFET + induktor (+ ambient innan fordon)</li>
+          <li><i class="fas fa-check"></i> Multi-enhet via <code>device_id</code></li>
+          <li><i class="fas fa-check"></i> Coverage-scenarier för träningsluckor</li>
+        </ul>
+        <p class="muted-line">UI inspirerat av <a href="https://itoaa.github.io/ThermoFlow/" target="_blank" rel="noopener">ThermoFlow</a> (SPA, tema, nav).</p>
+        <div class="btn-row">
+          <a class="btn" href="/docs" target="_blank"><i class="fas fa-code"></i> OpenAPI /docs</a>
+          <a class="btn" href="https://github.com/itoaa/EmbedML" target="_blank" rel="noopener"><i class="fab fa-github"></i> Repo</a>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script src="/static/app.js"></script>
