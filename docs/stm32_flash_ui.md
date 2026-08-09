@@ -1,56 +1,23 @@
-# Programmera-fliken (STM32)
+# Programmera-fliken
 
-ESPHome-lik **öppen flash-sida** i EmbedML-webben: auto-detektering, steg-för-steg och valfri AI.
+Enkel statusvy: visar **om något detekterats** (ST-Link, DFU, COM-port).  
+Själva flashen görs i **STM32CubeIDE** / **CubeProgrammer** — inte i webben.
 
-## Öppna
+## I UI
 
-```bash
-cd web
-pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+1. **Detekterad enhet** — lista + kort status  
+2. **Länkar** — hur man flashar om enheten saknas  
 
-UI → **Programmera** · API: `GET /api/stm32/probe`
+## Rekommenderad flash (Blue Pill)
 
-## Vad som detekteras
+1. [Blue Pill README](../firmware/boards/bluepill_f103/README.md) — CubeMX → CubeIDE → ST-Link  
+2. [Blue Pill docs](stm32_bluepill.md) — pinnar, UART 115200  
+3. [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html)  
+4. [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html)  
 
-| Källa | Exempel |
-|-------|---------|
-| USB (Windows PnP) | ST-Link, DFU, CH340/CP210 serial |
-| COM-portar | pyserial |
-| CLI-verktyg | STM32CubeProgrammer, OpenOCD, st-flash, CubeIDE |
-| Firmwarefiler | `.bin`/`.elf`/`.hex` under `firmware/` och `data/firmware/` |
+Efter flash: **Capture** @ 115200.
 
-## Metoder
+## API (valfritt)
 
-1. **ST-Link SWD** — rekommenderat Blue Pill  
-2. **USB DFU** — BOOT0=1  
-3. **UART bootloader** — USART1 + BOOT0=1  
-4. **CubeIDE-projekt** — EmbedML `.ioc`  
-5. **Web Serial/USB** — utstakad framtid (som ESPHome), ej one-click ännu  
-
-One-click flash (`POST /api/stm32/flash`) fungerar när CLI + ST-Link/DFU finns och `confirm=true`.
-
-## AI (SpaceXAI / xAI)
-
-Ja — **valfritt, redan inkopplat**.
-
-1. Skapa nyckel: https://console.x.ai  
-2. Sätt `XAI_API_KEY` (se `.env.example`)  
-3. Starta om uvicorn  
-4. I Programmera-fliken: chat + snabbknappar  
-
-Backend: `POST /api/ai/chat` skickar meddelande + aktuell probe-JSON till **grok-4.5** (standard).  
-Nyckeln stannar **server-side** (aldrig i webbläsarbundlen).
-
-```powershell
-$env:XAI_API_KEY = "xai-..."
-cd web
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-## Säkerhet
-
-- Flash kräver explicit `confirm=true`  
-- Endast repo-relativa firmware-sökvägar  
-- AI får probe-kontext, inte din API-nyckel i svaret  
+`GET /api/stm32/probe` används av fliken för detektion.  
+One-click flash och AI är **inte** exponerade i UI längre (backend kan finnas kvar för senare).
