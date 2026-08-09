@@ -9,11 +9,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .ai_assistant import ai_chat, ai_status
 from .coverage import summarize_file
 from .serial_worker import capture
+from .stm32_probe import probe as stm32_probe, run_flash
 from .storage import list_sessions, new_session_path, raw_root, write_session_header
 
-app = FastAPI(title="EmbedML Collection", version="0.2.0")
+app = FastAPI(title="EmbedML Collection", version="0.3.0")
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 if STATIC.is_dir():
@@ -45,8 +47,55 @@ def health() -> dict[str, Any]:
         "ok": True,
         "schema": 1,
         "temp_plan": "C",
+        "version": "0.3.0",
         "targets": ["bluepill_f103(M3)", "stm32_m4(planned)", "stm32_m55(future)"],
+        "ai": ai_status(),
     }
+
+
+@app.get("/api/stm32/probe")
+def api_stm32_probe() -> dict[str, Any]:
+    """Detect tools, USB hints, serial ports, flash methods, firmware files."""
+    return stm32_probe()
+
+
+class FlashBody(BaseModel):
+    method_id: str = Field(..., description="stlink_swd | usb_dfu | ...")
+    firmware_path: str = Field(..., description="Repo-relative path to .bin/.elf/.hex")
+    port: str | None = None
+    confirm: bool = False
+
+
+@app.post("/api/stm32/flash")
+def api_stm32_flash(body: FlashBody) -> dict[str, Any]:
+    if not body.confirm:
+        raise HTTPException(400, "Sätt confirm=true för att bekräfta flash (skriver till enheten).")
+    try:
+        return run_flash(body.method_id, body.firmware_path, body.port)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/ai/status")
+def api_ai_status() -> dict[str, Any]:
+    return ai_status()
+
+
+class AiChatBody(BaseModel):
+    message: str = Field(..., min_length=1, max_length=8000)
+    include_probe: bool = True
+
+
+@app.post("/api/ai/chat")
+def api_ai_chat(body: AiChatBody) -> dict[str, Any]:
+    ctx = stm32_probe() if body.include_probe else None
+    result = ai_chat(body.message, ctx)
+    if not result.get("ok"):
+        # 503 when disabled — UI can still show the message
+        raise HTTPException(503, result.get("error") or "AI unavailable")
+    return result
 
 
 @app.get("/api/ports")

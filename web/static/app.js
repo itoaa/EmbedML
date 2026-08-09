@@ -11,6 +11,9 @@ const state = {
   mainChart: null,
   covChart: null,
   selectedSessionId: null,
+  probe: null,
+  selectedMethodId: null,
+  lastSeries: null,
 };
 
 function $(id) {
@@ -69,6 +72,7 @@ function showView(name) {
   if (name === "sessions") refreshSessions().catch(showErr);
   if (name === "capture") refreshPorts().catch(() => {});
   if (name === "dashboard") refreshDashboard().catch(showErr);
+  if (name === "flash") refreshProbe().catch(showErr);
 }
 
 function showErr(e) {
@@ -436,6 +440,204 @@ async function uploadFile(file) {
   showView("coverage");
 }
 
+async function refreshProbe() {
+  const probe = await api("/api/stm32/probe");
+  state.probe = probe;
+
+  const usb = probe.usb_hints || [];
+  const nSt = usb.filter((u) => u.kind === "stlink").length;
+  const nDfu = usb.filter((u) => u.kind === "dfu").length;
+  const nTools = (probe.tools || []).filter((t) => t.available).length;
+  $("probe-stlink").textContent = String(nSt);
+  $("probe-dfu").textContent = String(nDfu);
+  $("probe-serial").textContent = String((probe.serial_ports || []).length);
+  $("probe-tools").textContent = String(nTools);
+
+  const rec = probe.recommended_method;
+  $("flash-rec-badge").textContent = rec ? `rekommenderat: ${rec}` : "välj metod";
+  $("flash-notes").textContent = (probe.notes || []).join(" ");
+
+  // devices
+  const devRoot = $("probe-devices");
+  devRoot.innerHTML = "";
+  if (!usb.length && !(probe.serial_ports || []).length) {
+    devRoot.innerHTML = `<div class="probe-item"><span>Inget STM32-relaterat USB hittades just nu</span><span class="no">koppla ST-Link / USB-TTL</span></div>`;
+  }
+  for (const u of usb) {
+    const row = document.createElement("div");
+    row.className = "probe-item";
+    row.innerHTML = `<div><div>${escapeHtml(u.name)}</div><div class="kind">${escapeHtml(u.kind)}</div></div><span class="ok">USB</span>`;
+    devRoot.appendChild(row);
+  }
+  for (const p of probe.serial_ports || []) {
+    const row = document.createElement("div");
+    row.className = "probe-item";
+    row.innerHTML = `<div><div>${escapeHtml(p.device)} — ${escapeHtml(p.description)}</div><div class="kind">serial</div></div><span class="ok">COM</span>`;
+    devRoot.appendChild(row);
+  }
+
+  // tools
+  const toolRoot = $("probe-tools-list");
+  toolRoot.innerHTML = "";
+  for (const t of probe.tools || []) {
+    const row = document.createElement("div");
+    row.className = "probe-item";
+    row.innerHTML = `<div><div>${escapeHtml(t.name)}</div><div class="meta" style="color:var(--text-muted);font-size:0.78rem">${escapeHtml(t.notes || "")}</div></div><span class="${t.available ? "ok" : "no"}">${t.available ? "hittad" : "saknas"}</span>`;
+    toolRoot.appendChild(row);
+  }
+
+  // methods
+  if (!state.selectedMethodId) {
+    state.selectedMethodId = rec || (probe.methods && probe.methods[0]?.id) || null;
+  }
+  renderMethods(probe.methods || [], state.selectedMethodId);
+
+  // firmware select
+  const sel = $("fw-select");
+  sel.innerHTML = "";
+  const files = probe.firmware_files || [];
+  if (!files.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Ingen .bin/.elf i repo ännu — bygg i CubeIDE";
+    sel.appendChild(opt);
+  } else {
+    for (const f of files) {
+      const opt = document.createElement("option");
+      opt.value = f.path;
+      opt.textContent = `${f.path} (${(f.size / 1024).toFixed(1)} KB)`;
+      sel.appendChild(opt);
+    }
+  }
+  updateFlashButton();
+
+  // pin map
+  const pins = probe.bluepill_wiring || {};
+  const pinRoot = $("pin-map");
+  pinRoot.innerHTML = "";
+  for (const [title, map] of Object.entries(pins)) {
+    const block = document.createElement("div");
+    block.className = "pin-block";
+    block.innerHTML = `<h5>${escapeHtml(title)}</h5>`;
+    for (const [k, v] of Object.entries(map)) {
+      block.innerHTML += `<div><strong>${escapeHtml(k)}</strong>: ${escapeHtml(String(v))}</div>`;
+    }
+    pinRoot.appendChild(block);
+  }
+
+  refreshAiStatus().catch(() => {});
+  return probe;
+}
+
+function renderMethods(methods, selectedId) {
+  const root = $("flash-methods");
+  root.innerHTML = "";
+  const rec = state.probe?.recommended_method;
+  for (const m of methods) {
+    const card = document.createElement("div");
+    card.className = "method-card";
+    if (m.id === selectedId) card.classList.add("selected");
+    if (m.id === rec) card.classList.add("recommended");
+    card.dataset.id = m.id;
+    const tags = [
+      m.auto ? `<span class="pill-tag auto">auto-detekterad</span>` : "",
+      m.available ? `<span class="pill-tag avail">redo / delvis</span>` : `<span class="pill-tag unavail">guide only</span>`,
+      `<span class="pill-tag">${escapeHtml(m.difficulty)}</span>`,
+    ].join("");
+    card.innerHTML = `
+      <h4>${escapeHtml(m.title)} ${tags}</h4>
+      <p class="summary">${escapeHtml(m.summary)}</p>
+      <div class="method-meta">krav: ${(m.requirements || []).map(escapeHtml).join(" · ")}</div>
+      <ol>${(m.steps || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+      ${m.command_example ? `<p class="muted-line"><code>${escapeHtml(m.command_example)}</code></p>` : ""}
+    `;
+    card.onclick = () => {
+      state.selectedMethodId = m.id;
+      renderMethods(methods, m.id);
+      updateFlashButton();
+    };
+    root.appendChild(card);
+  }
+}
+
+function updateFlashButton() {
+  const btn = $("flash-run");
+  const m = state.selectedMethodId;
+  const fw = $("fw-select")?.value;
+  const can = (m === "stlink_swd" || m === "usb_dfu") && !!fw;
+  btn.disabled = !can;
+}
+
+async function runFlashClick() {
+  const method_id = state.selectedMethodId;
+  const firmware_path = $("fw-select").value;
+  if (!method_id || !firmware_path) {
+    toast("Välj metod och firmware-fil", "warning");
+    return;
+  }
+  if (!confirm(`Flasha enheten?\n\nMetod: ${method_id}\nFil: ${firmware_path}\n\nDetta skriver till MCU-flash.`)) {
+    return;
+  }
+  $("flash-log").textContent = "Kör flash…\n";
+  try {
+    const r = await api("/api/stm32/flash", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method_id, firmware_path, confirm: true }),
+    });
+    $("flash-log").textContent =
+      `cmd: ${(r.cmd || []).join(" ")}\n` +
+      `ok=${r.ok} code=${r.returncode}\n\n` +
+      `${r.stdout || ""}\n${r.stderr || ""}`;
+    toast(r.ok ? "Flash OK" : "Flash misslyckades — se logg", r.ok ? "success" : "error");
+  } catch (e) {
+    $("flash-log").textContent = e.message;
+    showErr(e);
+  }
+}
+
+async function refreshAiStatus() {
+  try {
+    const s = await api("/api/ai/status");
+    $("ai-badge").textContent = s.enabled ? `på · ${s.model}` : "av · sätt XAI_API_KEY";
+    $("ai-badge").style.color = s.enabled ? "var(--success)" : "var(--warning)";
+  } catch {
+    $("ai-badge").textContent = "okänd";
+  }
+}
+
+function appendAi(role, text) {
+  const log = $("ai-chat-log");
+  const b = document.createElement("div");
+  b.className = `ai-bubble ${role === "user" ? "user" : "bot"}`;
+  b.textContent = text;
+  log.appendChild(b);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendAi(message) {
+  const msg = (message || $("ai-input").value || "").trim();
+  if (!msg) return;
+  $("ai-input").value = "";
+  appendAi("user", msg);
+  try {
+    const r = await api("/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg, include_probe: true }),
+    });
+    appendAi("bot", r.reply || "");
+  } catch (e) {
+    let err = e.message;
+    try {
+      const j = JSON.parse(err);
+      err = j.detail || err;
+    } catch { /* plain */ }
+    appendAi("bot", err);
+    toast("AI: " + err, "warning");
+  }
+}
+
 function wireUi() {
   document.querySelectorAll(".nav-link[data-view]").forEach((a) => {
     a.addEventListener("click", (ev) => {
@@ -464,6 +666,17 @@ function wireUi() {
     const file = ev.target.files?.[0];
     if (file) uploadFile(file).catch(showErr);
   };
+
+  $("probe-refresh").onclick = () => refreshProbe().then(() => toast("Skannat", "info")).catch(showErr);
+  $("flash-run").onclick = () => runFlashClick();
+  $("fw-select").onchange = () => updateFlashButton();
+  $("ai-send").onclick = () => sendAi();
+  $("ai-input").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") sendAi();
+  });
+  document.querySelectorAll("[data-ai-prompt]").forEach((btn) => {
+    btn.addEventListener("click", () => sendAi(btn.dataset.aiPrompt));
+  });
 }
 
 async function boot() {
