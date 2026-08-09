@@ -16,11 +16,12 @@
 /* USER CODE END 2 */
 
 /* USER CODE BEGIN WHILE */
+  /* Prefer: TIM update IRQ @ 1 kHz → esc_runtime_tick() / EmbedML_Poll() */
   uint32_t last_poll = 0;
   while (1)
   {
     uint32_t now = HAL_GetTick();
-    if ((now - last_poll) >= 10U) {
+    if ((now - last_poll) >= 1U) { /* ~1 kHz when main is free */
       last_poll = now;
       EmbedML_Poll();
     }

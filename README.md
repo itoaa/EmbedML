@@ -32,17 +32,26 @@ Details: [firmware/boards/bluepill_f103/README.md](firmware/boards/bluepill_f103
 
 Wiring: USB-TTL **PA9=TX**, **PA10=RX**, GND. Default **DEMO** synthetic ESC data.
 
+## Control core (product)
+
+Reference architecture for a high-quality DC-chopper ESC:
+
+- **Doc:** [docs/architecture/control_system.md](docs/architecture/control_system.md)
+- **Code:** `firmware/control/` (sense → protect → PI → duty) + `esc_runtime`
+- Soft sensor + OOD degrade built in; ML is a later plug-in, never sole protection
+
 ## Repo layout
 
 ```
 shared/esc_log_schema.h          Shared C schema
-firmware/common/                 Smart log + app loop
-firmware/port/esc_platform.h     Board API (implement per MCU)
+firmware/control/                Supervisor, PI, protect, soft sensor
+firmware/common/                 Runtime tick + smart log
+firmware/port/esc_platform.h     Board API (+ PWM duty)
 firmware/boards/bluepill_f103/   CubeMX .ioc + App/ (CubeIDE)
 firmware/targets/                M3 / M4 / M55 roadmap
 web/                             FastAPI collection UI
 tools/uart_logger/               CLI capture tools
-docs/                            Schema + board notes
+docs/architecture/               Control system design
 data/raw/                        Captured sessions (gitignored JSONL)
 ```
 

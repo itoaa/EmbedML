@@ -33,6 +33,15 @@ const char *esc_device_id(void);
 const char *esc_hw_rev(void);
 const char *esc_fw_rev(void);
 
+/**
+ * Apply power-stage duty cycle [0..1]. Board maps to TIM PWM.
+ * Demo boards may only store the value for telemetry.
+ */
+void esc_pwm_set_duty(float duty_0_1);
+
+/** Last commanded duty (optional mirror). */
+float esc_pwm_get_duty(void);
+
 #ifdef __cplusplus
 }
 #endif

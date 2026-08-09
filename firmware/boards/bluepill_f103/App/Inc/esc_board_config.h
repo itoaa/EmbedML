@@ -12,7 +12,7 @@
 
 #define ESC_DEVICE_ID "esc-bluepill-01"
 #define ESC_HW_REV    "bluepill-f103"
-#define ESC_FW_REV    "0.3.0-cube"
+#define ESC_FW_REV    "0.4.0-ctrl"
 
 /** Active-low LED on Blue Pill PC13 */
 #define ESC_LED_GPIO_Port GPIOC

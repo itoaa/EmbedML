@@ -14,14 +14,36 @@
 #include <stdint.h>
 #include <string.h>
 
-/* CubeMX-generated handle (main.c or usart.c depending on "Generate peripheral
- * initialization as a pair of '.c/.h' files per peripheral"). */
+/* Match esc_config ESC_SOFT_K for demo plant (keep board free of control include). */
+#ifndef ESC_DEMO_PLANT_K
+#define ESC_DEMO_PLANT_K 0.15f
+#endif
+
 extern UART_HandleTypeDef huart1;
+
+static float s_pwm_duty;
 
 void esc_platform_init(void)
 {
-    /* GPIO/USART already configured by MX_GPIO_Init / MX_USART1_UART_Init. */
     HAL_GPIO_WritePin(ESC_LED_GPIO_Port, ESC_LED_Pin, GPIO_PIN_SET); /* LED off */
+    s_pwm_duty = 0.f;
+}
+
+void esc_pwm_set_duty(float duty_0_1)
+{
+    if (duty_0_1 < 0.f) {
+        duty_0_1 = 0.f;
+    }
+    if (duty_0_1 > 1.f) {
+        duty_0_1 = 1.f;
+    }
+    s_pwm_duty = duty_0_1;
+    /* TODO: TIM PWM CCR when power stage is enabled in CubeMX. */
+}
+
+float esc_pwm_get_duty(void)
+{
+    return s_pwm_duty;
 }
 
 uint32_t esc_millis(void)
@@ -63,6 +85,7 @@ void esc_read_sensors(EscLogInputs *in)
     float t;
     float wave;
     int phase;
+    float duty;
 
     if (in == NULL) {
         return;
@@ -85,27 +108,30 @@ void esc_read_sensors(EscLogInputs *in)
     in->fault = false;
     in->limit_active = false;
 
+    /* Operator command profile; control core closes the loop on current */
     if (phase < 8) {
-        in->setpoint = 0.9f + 0.05f * wave;
-        in->duty = 0.55f + 0.15f * wave;
-        in->i_out_a = 12.0f + 6.0f * wave;
+        in->setpoint = 0.85f + 0.1f * wave;
         in->rpm = 1200.f + 400.f * wave;
     } else {
         in->setpoint = 0.0f;
-        in->duty = 0.0f;
-        in->i_out_a = 0.05f;
         in->rpm = 0.0f;
     }
 
-    in->v_in_v = 12.4f - 0.02f * in->i_out_a;
-    in->v_out_v = in->v_in_v * in->duty;
+    duty = esc_pwm_get_duty();
+    in->duty = duty;
+    in->v_in_v = 12.4f;
+    /* Simple plant: i ≈ K * duty * v_in  (+ small noise-free offset) */
+    in->i_out_a = ESC_DEMO_PLANT_K * duty * in->v_in_v;
+    if (in->i_out_a < 0.02f && in->setpoint < 0.02f) {
+        in->i_out_a = 0.02f;
+    }
+    in->v_out_v = in->v_in_v * (duty > 0.01f ? duty : 0.01f);
     in->t_mosfet_c = 28.0f + 0.6f * in->i_out_a + 0.05f * t;
     in->t_inductor_c = 26.0f + 0.4f * in->i_out_a + 0.03f * t;
 }
 #else
 void esc_read_sensors(EscLogInputs *in)
 {
-    /* Wire real ADC / TIM / RPM here after enabling peripherals in CubeMX. */
     if (in == NULL) {
         return;
     }
@@ -119,11 +145,7 @@ void esc_read_sensors(EscLogInputs *in)
     in->t_ambient_valid = false;
     in->fault = false;
     in->limit_active = false;
-    in->v_in_v = 0.f;
-    in->i_out_a = 0.f;
-    in->duty = 0.f;
-    in->rpm = 0.f;
-    in->setpoint = 0.f;
+    in->duty = esc_pwm_get_duty();
     in->t_mosfet_c = 25.f;
     in->t_inductor_c = 25.f;
 }
