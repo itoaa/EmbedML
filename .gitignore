@@ -5,10 +5,39 @@ venv/
 .env
 data/raw/**/*.jsonl
 !data/raw/.gitkeep
+# PlatformIO (not used)
 .pio/
+
+# STM32CubeMX / CubeIDE generated (re-create via .ioc Generate Code)
+firmware/boards/**/Core/
+firmware/boards/**/Drivers/
+firmware/boards/**/EWARM/
+firmware/boards/**/MDK-ARM/
+firmware/boards/**/.settings/
+firmware/boards/**/.cproject
+firmware/boards/**/.project
+firmware/boards/**/.mxproject
+firmware/boards/**/*.launch
+firmware/boards/**/Debug/
+firmware/boards/**/Release/
+firmware/boards/**/cmake/
+firmware/boards/**/CMakeLists.txt
+firmware/boards/**/STM32*.ld
+firmware/boards/**/STM32*.s
+
 *.elf
 *.bin
 *.hex
 *.map
+*.o
+*.d
+*.list
+*.cyclo
 .vscode/.browse.c_cpp.db*
 .idea/
+
+# Keep committed board assets
+!firmware/boards/**/App/
+!firmware/boards/**/*.ioc
+!firmware/boards/**/README.md
+!firmware/boards/**/CubeIDE_snippets/

@@ -1,0 +1,27 @@
+STM32CubeIDE — include paths & sources
+======================================
+
+Project root after Generate Code is typically:
+  firmware/boards/bluepill_f103/
+
+Include paths (MCU GCC Compiler → Include paths):
+  ../App/Inc                    (if project under EmbedML_BluePill/)
+  App/Inc
+  ../../../shared
+  ../../../common
+  ../../../port
+
+If CubeMX created a subfolder EmbedML_BluePill/, adjust relative paths
+so they reach repo shared/ and firmware/common/.
+
+Source files to add to build:
+  App/Src/board_bluepill.c
+  App/Src/embedml_app.c
+  ../../../common/esc_smart_log.c
+  ../../../common/esc_app.c
+
+Preprocessor (optional):
+  DEMO_SENSORS=1
+
+Linker:
+  Link with libm if needed for sinf (-lm) — CubeIDE GCC usually does for float.

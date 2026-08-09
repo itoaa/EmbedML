@@ -5,7 +5,8 @@ Embedded ML data collection for DC-chopper / electronic speed controllers (fartr
 - **Schema v1** JSONL over UART (SD / WiFi / CAN later)
 - **Smart log** (heartbeat / delta / burst / fault / trigger)
 - **Temp plan C**: MOSFET + inductor now, ambient before vehicle
-- **STM32 first**: Blue Pill (Cortex-**M3**), portable port API for **M4** and future **M55**
+- **STM32 first**: Blue Pill (Cortex-**M3**) via **STM32CubeMX + STM32CubeIDE**
+- Portable port API for **M4** and future **M55**
 - **Web UI** for capture, coverage, and session browse
 
 ## Quick start (no hardware)
@@ -18,18 +19,18 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000 → **Simulate 3s** → **Coverage**.
 
-## Blue Pill (STM32F103 / M3)
+## Blue Pill (STM32F103 / M3) — ST tools only
 
-```bash
-cd firmware/boards/bluepill_f103
-pio run
-pio run -t upload
-pio device monitor -b 115200
-```
+**Not PlatformIO.** Use STMicroelectronics products:
 
-Wiring: USB-TTL **PA9=TX**, **PA10=RX**, GND. Default firmware streams **DEMO** synthetic ESC data.
+1. Open `firmware/boards/bluepill_f103/EmbedML_BluePill.ioc` in **STM32CubeMX**
+2. Generate code for **STM32CubeIDE**
+3. Add App sources + include paths (see board README)
+4. Paste `USER CODE` hooks → Build → Flash (ST-Link)
 
-Details: [docs/stm32_bluepill.md](docs/stm32_bluepill.md) · targets: [firmware/targets/README.md](firmware/targets/README.md)
+Details: [firmware/boards/bluepill_f103/README.md](firmware/boards/bluepill_f103/README.md) · [docs/stm32_bluepill.md](docs/stm32_bluepill.md)
+
+Wiring: USB-TTL **PA9=TX**, **PA10=RX**, GND. Default **DEMO** synthetic ESC data.
 
 ## Repo layout
 
@@ -37,7 +38,7 @@ Details: [docs/stm32_bluepill.md](docs/stm32_bluepill.md) · targets: [firmware/
 shared/esc_log_schema.h          Shared C schema
 firmware/common/                 Smart log + app loop
 firmware/port/esc_platform.h     Board API (implement per MCU)
-firmware/boards/bluepill_f103/   PlatformIO Blue Pill project
+firmware/boards/bluepill_f103/   CubeMX .ioc + App/ (CubeIDE)
 firmware/targets/                M3 / M4 / M55 roadmap
 web/                             FastAPI collection UI
 tools/uart_logger/               CLI capture tools
@@ -55,8 +56,8 @@ data/raw/                        Captured sessions (gitignored JSONL)
 
 ## Multi-device
 
-Each board sets `device_id` / `hw_rev` / `fw_rev`. Web and schema support many units; Blue Pill is only the first implementation.
+Each board sets `device_id` / `hw_rev` / `fw_rev`. Web and schema support many units.
 
 ## GitHub
 
-Remote expected: `https://github.com/itoaa/EmbedML` (create if missing).
+https://github.com/itoaa/EmbedML

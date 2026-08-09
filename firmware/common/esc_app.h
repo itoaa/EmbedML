@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 
+/** Init platform + smart log (after CubeMX MX_*_Init). */
 void esc_app_init(void);
 
 /** Call ~every 10 ms from main loop or timer. */

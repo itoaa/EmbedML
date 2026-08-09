@@ -1,6 +1,6 @@
-# STM32 Blue Pill (F103 / Cortex-M3)
+# STM32 Blue Pill (F103 / Cortex-M3) — CubeMX / CubeIDE
 
-Baseline collection node for EmbedML.
+Baseline collection node. **Toolchain: STM32CubeMX + STM32CubeIDE** (not PlatformIO).
 
 ## Hardware
 
@@ -12,31 +12,30 @@ Baseline collection node for EmbedML.
 | USB-TTL | TX←PA9, RX→PA10, GND common (3.3 V logic) |
 | LED | PC13 toggles on log TX |
 
-## Build & flash
+## Build & flash (ST tools)
 
-```bash
-cd firmware/boards/bluepill_f103
-pio run
-pio run -t upload
-pio device monitor -b 115200
-```
+1. Open `firmware/boards/bluepill_f103/EmbedML_BluePill.ioc` in **STM32CubeMX**.
+2. **Generate Code** for **STM32CubeIDE**.
+3. Add EmbedML include paths + sources (see board `README.md`).
+4. Paste USER CODE hooks into `main.c` (`CubeIDE_snippets/main_user_code.c`).
+5. Build & run from **STM32CubeIDE** (ST-Link).
 
-Requires [PlatformIO](https://platformio.org/) and ST-Link (or configure serial upload).
+Full steps: [firmware/boards/bluepill_f103/README.md](../firmware/boards/bluepill_f103/README.md)
 
 ## Modes
 
 | Flag | Meaning |
 |------|---------|
-| `DEMO_SENSORS=1` (default) | Synthetic ESC-like signals for pipeline test |
-| `DEMO_SENSORS=0` | ADC on PA0–PA3 placeholders (calibrate scales) |
+| `DEMO_SENSORS=1` (default) | Synthetic ESC-like signals |
+| `DEMO_SENSORS=0` | Implement real sensors after enabling peripherals in CubeMX |
 
-Change in `platformio.ini` `build_flags`.
+Set in `App/Inc/esc_board_config.h` or as a CubeIDE preprocessor define.
 
 ## Identity in JSONL
 
 - `device_id`: `esc-bluepill-01`
 - `hw_rev`: `bluepill-f103`
-- `fw_rev`: see `FW_REV` in `board_bluepill.c`
+- `fw_rev`: see `ESC_FW_REV` in `esc_board_config.h`
 
 ## Capture on PC
 
@@ -45,8 +44,7 @@ Change in `platformio.ini` `build_flags`.
 ```bash
 cd web
 pip install -r requirements.txt
-uvicorn app.main:app --reload --app-dir .
-# open http://127.0.0.1:8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 **CLI**
@@ -55,6 +53,18 @@ uvicorn app.main:app --reload --app-dir .
 python tools/uart_logger/logger.py COM5 -b 115200
 ```
 
+## Architecture
+
+```
+CubeMX (.ioc) → Core/ + Drivers/ (generated)
+       ↓
+main.c USER CODE → EmbedML_Init / EmbedML_Poll
+       ↓
+App/board_bluepill.c → esc_platform_* (huart1 from Cube)
+       ↓
+firmware/common (smart log, JSONL schema v1)
+```
+
 ## Next boards
 
-See `firmware/targets/README.md` for M4 and M55 path. Keep implementing only `esc_platform.h` per board.
+See `firmware/targets/README.md`. New MCU = new `.ioc` + `App` port only.
