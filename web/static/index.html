@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EmbedML — Data collection</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>EmbedML</h1>
+      <p class="sub">ESC datainsamling · schema v1 · temp plan C · STM32 Blue Pill first</p>
+    </div>
+    <div id="health" class="pill">…</div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>Serial capture (STM32)</h2>
+      <div class="row">
+        <label>Port
+          <select id="port"></select>
+        </label>
+        <label>Baud
+          <input id="baud" type="number" value="115200" />
+        </label>
+        <button id="refreshPorts" type="button">Refresh</button>
+      </div>
+      <div class="row">
+        <button id="startCap" class="primary" type="button">Start</button>
+        <button id="stopCap" type="button">Stop</button>
+        <span id="capStatus" class="muted">idle</span>
+      </div>
+      <pre id="live" class="live"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Without hardware</h2>
+      <p class="muted">Simulera schema v1-samples eller ladda upp JSONL.</p>
+      <div class="row">
+        <button id="simulate" type="button">Simulate 3s</button>
+        <label class="file">
+          Upload JSONL
+          <input id="upload" type="file" accept=".jsonl,.json,.txt" />
+        </label>
+      </div>
+      <p id="simMsg" class="muted"></p>
+    </section>
+
+    <section class="card wide">
+      <div class="row spread">
+        <h2>Sessions</h2>
+        <button id="refreshSessions" type="button">Refresh</button>
+      </div>
+      <div id="sessions" class="table"></div>
+    </section>
+
+    <section class="card wide">
+      <h2>Coverage</h2>
+      <p id="covTitle" class="muted">Välj en session</p>
+      <div id="scenarios" class="chips"></div>
+      <div id="ranges" class="table"></div>
+      <canvas id="chart" width="900" height="220"></canvas>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
